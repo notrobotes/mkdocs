@@ -138,7 +138,8 @@ def yaml_load(source: IO | str, loader: type[yaml.BaseLoader] | None = None) -> 
         return {}
     if 'INHERIT' in result and not isinstance(source, str):
         relpath = result.pop('INHERIT')
-        abspath = os.path.normpath(os.path.join(os.path.dirname(source.name), relpath))
+        config_dir = os.path.dirname(getattr(source, 'name', ''))
+        abspath = os.path.normpath(os.path.join(config_dir, relpath))
         if not os.path.exists(abspath):
             raise exceptions.ConfigurationError(
                 f"Inherited config file '{relpath}' does not exist at '{abspath}'."

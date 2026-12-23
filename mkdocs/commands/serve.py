@@ -1,14 +1,17 @@
 from __future__ import annotations
 
+import io
 import logging
 import shutil
+import sys
 import tempfile
 from os.path import isdir, isfile, join
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, BinaryIO
 from urllib.parse import urlsplit
 
 from mkdocs.commands.build import build
 from mkdocs.config import load_config
+from mkdocs.config.base import _open_config_file
 from mkdocs.livereload import LiveReloadServer, _serve_url
 
 if TYPE_CHECKING:
@@ -18,7 +21,7 @@ log = logging.getLogger(__name__)
 
 
 def serve(
-    config_file: str | None = None,
+    config_file: str | BinaryIO | None = None,
     livereload: bool = True,
     build_type: str | None = None,
     watch_theme: bool = False,
@@ -34,12 +37,24 @@ def serve(
     it will rebuild the documentation and refresh the page automatically
     whenever a file is edited.
     """
+    # load_config closes its input, so replay streams that can't be reopened on rebuild.
+    config_data: bytes | None = None
+    if config_file is not None and not isinstance(config_file, str):
+        name = getattr(config_file, 'name', None)
+        if (
+            config_file is getattr(sys.stdin, 'buffer', None)
+            or not isinstance(name, (str, bytes))
+            or name == '<stdin>'
+        ):
+            with _open_config_file(config_file) as fd:
+                config_data = fd.read()
+
     # Create a temporary build directory, and set some options to serve it
     site_dir = tempfile.mkdtemp(prefix='mkdocs_')
 
     def get_config():
         config = load_config(
-            config_file=config_file,
+            config_file=io.BytesIO(config_data) if config_data is not None else config_file,
             site_dir=site_dir,
             **kwargs,
         )
